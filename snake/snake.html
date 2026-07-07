@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>贪吃蛇 | SNAKE</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+    body {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-height: 100vh; font-family: 'Courier New', monospace; overflow: hidden;
+    }
+    body.theme-neon {
+        background: #020205; position: relative;
+    }
+    body.theme-neon::before {
+        content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+        background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px);
+    }
+    body.theme-neon::after {
+        content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+        background: radial-gradient(ellipse at center, rgba(10,10,30,0) 0%, rgba(0,0,0,0.6) 100%);
+    }
+    body.theme-chess { background: #2a1a0a; }
+    body.theme-garden { background: #e8f0e0; }
+    h1 { margin-bottom: 10px; font-size: 34px; letter-spacing: 8px; position: relative; z-index: 2; }
+    .theme-neon h1 {
+        color: #0ff; text-shadow: 0 0 7px #0ff, 0 0 20px #0ff, 0 0 42px #0088ff, 0 0 80px #0088ff;
+        animation: neonFlicker 4s infinite alternate;
+    }
+    @keyframes neonFlicker {
+        0%, 18%, 22%, 25%, 53%, 57%, 100% { text-shadow: 0 0 7px #0ff, 0 0 20px #0ff, 0 0 42px #0088ff, 0 0 80px #0088ff; }
+        20%, 24%, 55% { text-shadow: none; }
+    }
+    .theme-chess h1 { color: #f5deb3; text-shadow: none; }
+    .theme-garden h1 { color: #2e7d32; text-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+    .info { margin-bottom: 10px; font-size: 14px; position: relative; z-index: 2; letter-spacing: 1px; }
+    .theme-neon .info { color: #f0f; text-shadow: 0 0 5px #f0f, 0 0 10px #f0f; }
+    .theme-chess .info { color: #8b7355; text-shadow: none; }
+    .theme-garden .info { color: #4a7c59; text-shadow: 1px 1px 2px rgba(255,255,255,0.5); }
+    .wrap { position: relative; z-index: 2; }
+    canvas {
+        display: block; border-radius: 4px;
+    }
+    .theme-neon canvas {
+        border: 2px solid #f0f; background: #06060e;
+        box-shadow: 0 0 5px #f0f, 0 0 20px #f0f, 0 0 40px #f0f, inset 0 0 20px rgba(255,0,255,0.08);
+    }
+    .theme-chess canvas {
+        border: 4px solid #5c3a21; background: #f0d9b5;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+    }
+    .theme-garden canvas {
+        border: 3px solid #4a7c59; background: #c8e6c9;
+        box-shadow: 0 2px 10px rgba(46,125,50,0.25);
+    }
+    .controls {
+        margin-top: 14px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center;
+        position: relative; z-index: 2;
+    }
+    button, select {
+        padding: 8px 18px; font-size: 14px; cursor: pointer; border: none; border-radius: 3px;
+        font-family: inherit; outline: none; background: transparent;
+    }
+    .theme-neon button {
+        color: #0ff; border: 1px solid #0ff;
+        box-shadow: 0 0 5px #0ff, 0 0 10px rgba(0,255,255,0.4), inset 0 0 5px rgba(0,255,255,0.2);
+        text-shadow: 0 0 5px #0ff; transition: 0.2s;
+    }
+    .theme-neon button:hover {
+        background: rgba(0,255,255,0.12); box-shadow: 0 0 12px #0ff, 0 0 30px rgba(0,255,255,0.5), inset 0 0 10px rgba(0,255,255,0.4);
+    }
+    .theme-chess button {
+        color: #f5deb3; border: 1px solid #5c3a21;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.3); text-shadow: none; transition: 0.2s;
+    }
+    .theme-chess button:hover { background: rgba(92,58,33,0.3); }
+    .theme-garden button {
+        color: #2e7d32; border: 1px solid #4a7c59;
+        box-shadow: 0 1px 3px rgba(46,125,50,0.2); text-shadow: none; transition: 0.2s;
+    }
+    .theme-garden button:hover { background: rgba(74,124,89,0.2); }
+    .theme-neon select {
+        color: #ffd700; border: 1px solid #ffd700;
+        box-shadow: 0 0 5px #ffd700, inset 0 0 5px rgba(255,215,0,0.2); text-shadow: 0 0 5px #ffd700;
+    }
+    .theme-chess select {
+        color: #f5deb3; border: 1px solid #5c3a21;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.3); text-shadow: none;
+    }
+    .theme-garden select {
+        color: #1b5e20; border: 1px solid #4a7c59;
+        box-shadow: 0 1px 3px rgba(46,125,50,0.2); text-shadow: none;
+    }
+    select option { background: #0a0a12; color: #ffd700; }
+    .score-display {
+        position: absolute; top: 10px; padding: 4px 14px; border-radius: 3px; font-size: 13px;
+        z-index: 3; background: rgba(0,0,0,0.65); border: 1px solid; letter-spacing: 1px;
+    }
+    .theme-neon .score-left { left: 10px; border-color: #0ff; color: #0ff; text-shadow: 0 0 5px #0ff; box-shadow: 0 0 8px rgba(0,255,255,0.3); }
+    .theme-neon .score-right { right: 10px; border-color: #f0f; color: #f0f; text-shadow: 0 0 5px #f0f; box-shadow: 0 0 8px rgba(255,0,255,0.3); }
+    .theme-chess .score-left { left: 10px; border-color: #5c3a21; color: #f5deb3; text-shadow: none; box-shadow: none; }
+    .theme-chess .score-right { right: 10px; border-color: #5c3a21; color: #f5deb3; text-shadow: none; box-shadow: none; }
+    .theme-garden .score-left { left: 10px; border-color: #4a7c59; color: #e8f5e9; text-shadow: 0 1px 2px rgba(0,0,0,0.6); box-shadow: none; }
+    .theme-garden .score-right { right: 10px; border-color: #4a7c59; color: #e8f5e9; text-shadow: 0 1px 2px rgba(0,0,0,0.6); box-shadow: none; }
+    .records-overlay {
+        display: none; position: fixed; inset: 0; z-index: 100;
+        align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+    }
+    .records-overlay.active { display: flex; }
+    .records-box {
+        padding: 22px 30px; border-radius: 6px; max-width: 360px; width: 88vw;
+    }
+    .theme-neon .records-overlay { background: rgba(0,0,0,0.82); }
+    .theme-chess .records-overlay { background: rgba(0,0,0,0.75); }
+    .theme-neon .records-box { background: #0a0a16; border: 2px solid #f0f; box-shadow: 0 0 30px #f0f, inset 0 0 20px rgba(255,0,255,0.12); }
+    .theme-chess .records-box { background: #2a1a0a; border: 2px solid #5c3a21; }
+    .theme-garden .records-overlay { background: rgba(232,240,224,0.85); }
+    .theme-garden .records-box { background: #e8f0e0; border: 2px solid #4a7c59; }
+    .records-box h2 { font-size: 22px; text-align: center; margin-bottom: 12px; letter-spacing: 3px; }
+    .theme-neon .records-box h2 { color: #f0f; text-shadow: 0 0 10px #f0f; }
+    .theme-chess .records-box h2 { color: #f5deb3; text-shadow: none; }
+    .records-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .records-table th, .records-table td { padding: 8px 6px; text-align: center; border-bottom: 1px solid; }
+    .theme-neon .records-table th { color: #0ff; border-bottom-color: #0ff; }
+    .theme-neon .records-table td { color: #ddd; border-bottom-color: rgba(255,255,255,0.1); }
+    .theme-chess .records-table th { color: #f5deb3; border-bottom-color: #5c3a21; }
+    .theme-chess .records-table td { color: #8b7355; border-bottom-color: rgba(139,115,85,0.3); }
+    .theme-garden .records-table th { color: #1b5e20; border-bottom-color: #4a7c59; }
+    .theme-garden .records-table td { color: #2e7d32; border-bottom-color: rgba(74,124,89,0.3); }
+    .records-table tr:last-child td { border-bottom: none; }
+    .records-box button { margin-top: 10px; }
+    .game-over-msg {
+        display: none; position: absolute; inset: 0; border-radius: 4px;
+        flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 4;
+    }
+    .theme-neon .game-over-msg {
+        background: rgba(0,0,0,0.85); border: 2px solid #f0f; box-shadow: 0 0 40px #f0f, inset 0 0 30px rgba(255,0,255,0.15);
+    }
+    .theme-chess .game-over-msg {
+        background: rgba(0,0,0,0.75); border: 2px solid #5c3a21; box-shadow: none;
+    }
+    .theme-garden .game-over-msg {
+        background: rgba(255,255,255,0.85); border: 2px solid #4a7c59;
+    }
+    .game-over-msg h2 { font-size: 28px; letter-spacing: 3px; }
+    .theme-neon .game-over-msg h2 { color: #f0f; text-shadow: 0 0 10px #f0f, 0 0 30px #f0f; }
+    .theme-chess .game-over-msg h2 { color: #f5deb3; text-shadow: none; }
+    .theme-garden .game-over-msg h2 { color: #1b5e20; text-shadow: none; }
+    .game-over-msg p { font-size: 16px; }
+    .theme-neon .game-over-msg p { color: #0ff; text-shadow: 0 0 8px #0ff; }
+    .theme-chess .game-over-msg p { color: #8b7355; text-shadow: none; }
+    .theme-garden .game-over-msg p { color: #2e7d32; text-shadow: none; }
+    .game-over-msg button { margin-top: 6px; padding: 10px 24px; font-size: 15px; }
+    .mobile-btns { display: none; margin-top: 14px; gap: 8px; position: relative; z-index: 2; }
+    .mobile-btns button {
+        width: 60px; height: 60px; font-size: 22px; padding: 0; border-radius: 50%;
+    }
+    .theme-neon .mobile-btns button {
+        border: 1px solid #0ff; color: #0ff;
+        box-shadow: 0 0 5px #0ff, 0 0 10px rgba(0,255,255,0.3);
+    }
+    .theme-neon .mobile-btns button:active { background: rgba(0,255,255,0.25); }
+    .theme-chess .mobile-btns button {
+        border: 1px solid #5c3a21; color: #f5deb3;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    }
+    .theme-chess .mobile-btns button:active { background: rgba(92,58,33,0.4); }
+    .theme-garden .mobile-btns button {
+        border: 1px solid #4a7c59; color: #1b5e20;
+        box-shadow: 0 1px 3px rgba(46,125,50,0.2);
+    }
+    .theme-garden .mobile-btns button:active { background: rgba(74,124,89,0.3); }
+    .d-pad { display: grid; grid-template-columns: 60px 60px 60px; grid-template-rows: 60px 60px; gap: 8px; }
+    .d-pad .up { grid-column: 2; grid-row: 1; }
+    .d-pad .left { grid-column: 1; grid-row: 2; }
+    .d-pad .down { grid-column: 2; grid-row: 2; }
+    .d-pad .right { grid-column: 3; grid-row: 2; }
+    @media (max-width: 600px) {
+        .mobile-btns { display: flex; }
+        canvas { max-width: 95vw; max-height: 55vh; }
+    }
+</style>
+</head>
+<body class="theme-neon">
+    <h1 id="titleText">NEON SNAKE</h1>
+    <p class="info" id="infoText">WASD / 方向键 移动 &nbsp;|&nbsp; 空格键暂停</p>
+    <div class="wrap">
+        <canvas id="game" width="400" height="400"></canvas>
+        <div class="score-display score-left">◉ 分数 <span id="scoreVal">0</span></div>
+        <div class="score-display score-right">◉ 最高 <span id="highVal">0</span></div>
+        <div class="game-over-msg" id="gameOver">
+            <h2 id="overTitle">GAME OVER</h2>
+            <p id="overScore"></p>
+            <button onclick="restart()">↺ RETRY</button>
+        </div>
+    </div>
+    <div class="controls">
+        <button onclick="restart()">↺ RESTART</button>
+        <button onclick="togglePause()">⏯ PAUSE</button>
+        <select id="speedSel" onchange="changeSpeed()">
+            <option value="160">EASY</option>
+            <option value="120" selected>NORMAL</option>
+            <option value="75">HARD</option>
+            <option value="50">INSANE</option>
+        </select>
+        <select id="themeSel" onchange="changeTheme()">
+            <option value="neon">霓虹 NEON</option>
+            <option value="chess">棋盘 CHESS</option>
+            <option value="garden">花园 GARDEN</option>
+        </select>
+        <button onclick="showRecords()">◉ 记录 RECORDS</button>
+    </div>
+    <div class="records-overlay" id="recordsOverlay">
+        <div class="records-box">
+            <h2 id="recordsTitle">RECORDS</h2>
+            <table class="records-table">
+                <thead><tr><th>难度</th><th>最高分</th><th>对局数</th></tr></thead>
+                <tbody id="recordsBody"></tbody>
+            </table>
+            <button onclick="hideRecords()">CLOSE</button>
+        </div>
+    </div>
+    <div class="mobile-btns">
+        <div class="d-pad">
+            <button class="up" ontouchstart="event.preventDefault();setDir(0,-1)" onclick="event.preventDefault();setDir(0,-1)">▲</button>
+            <button class="left" ontouchstart="event.preventDefault();setDir(-1,0)" onclick="event.preventDefault();setDir(-1,0)">◀</button>
+            <button class="down" ontouchstart="event.preventDefault();setDir(0,1)" onclick="event.preventDefault();setDir(0,1)">▼</button>
+            <button class="right" ontouchstart="event.preventDefault();setDir(1,0)" onclick="event.preventDefault();setDir(1,0)">▶</button>
+        </div>
+    </div>
+
+<script>
+(() => {
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const overMsg = document.getElementById('gameOver');
+    const overTitle = document.getElementById('overTitle');
+    const overScore = document.getElementById('overScore');
+    const scoreVal = document.getElementById('scoreVal');
+    const highVal = document.getElementById('highVal');
+    const titleText = document.getElementById('titleText');
+    const infoText = document.getElementById('infoText');
+    const recordsOverlay = document.getElementById('recordsOverlay');
+    const recordsBody = document.getElementById('recordsBody');
+    const recordsTitle = document.getElementById('recordsTitle');
+
+    const GRID = 20;
+    const COLS = canvas.width / GRID;
+    const ROWS = canvas.height / GRID;
+
+    const THEMES = {
+        neon: {
+            title: 'NEON SNAKE', info: 'WASD / 方向键 移动 | 空格键暂停',
+            canvasBg: '#06060e', gridMode: 'lines',
+            snake: (frac) => `rgb(255,${Math.round(20+frac*60)},${Math.round(150+frac*100)})`,
+            snakeShadow: (frac) => `rgb(255,${Math.round(20+frac*60)},${Math.round(150+frac*100)})`,
+            snakeGlow: (i) => i===0?16:10, eyeColor: '#fff', eyeGlow: 6,
+            trail: { fill: '#ff00de', shadow: '#ff00de', glow: 6 },
+            foodNormal: (pulse) => ({ fill: `rgba(0,255,255,${pulse})`, shadow: `rgba(0,255,255,${pulse})`, glow: 16 }),
+            foodGolden: { fill: '#ffd700', shadow: '#ffd700', glow: 22 },
+            floatNormal: '#0ff', floatGolden: '#ffd700',
+            pausedBg: 'rgba(0,0,0,0.7)', pausedText: '#0ff',
+        },
+        chess: {
+            title: 'CHESS SNAKE', info: 'WASD / 方向键 移动 | 空格键暂停',
+            canvasBg: '#f0d9b5', gridMode: 'chess',
+            snake: (frac) => frac > 0.5 ? '#2e8b57' : '#228b22',
+            snakeShadow: (frac) => 'rgba(0,0,0,0.3)',
+            snakeGlow: () => 0, eyeColor: '#fff', eyeGlow: 0,
+            trail: { fill: '#1a6b1a', shadow: '#1a6b1a', glow: 0 },
+            foodNormal: () => ({ fill: '#cc0000', shadow: '#800000', glow: 0 }),
+            foodGolden: { fill: '#ffd700', shadow: '#b8860b', glow: 4 },
+            floatNormal: '#cc0000', floatGolden: '#ffd700',
+            pausedBg: 'rgba(0,0,0,0.5)', pausedText: '#3a2a15',
+        },
+        garden: {
+            title: 'GARDEN SNAKE', info: 'WASD / 方向键 移动 | 空格键暂停',
+            canvasBg: '#c8e6c9', gridMode: 'grass',
+            snake: (frac) => `rgb(${Math.round(101+frac*54)},${Math.round(67+frac*33)},${Math.round(33+frac*33)})`,
+            snakeShadow: (frac) => 'rgba(0,0,0,0.15)',
+            snakeGlow: () => 0, eyeColor: '#fff', eyeGlow: 0,
+            trail: { fill: '#66bb6a', shadow: '#66bb6a', glow: 0 },
+            foodNormal: () => ({ fill: '#e91e63', shadow: '#c2185b', glow: 6 }),
+            foodGolden: { fill: '#ff9800', shadow: '#f57c00', glow: 8 },
+            floatNormal: '#e91e63', floatGolden: '#ff9800',
+            pausedBg: 'rgba(255,255,255,0.5)', pausedText: '#1b5e20',
+        }
+    };
+
+    let currentTheme = 'neon';
+    let snake, dir, food, score, highScore, speed, paused, gameOver, animId;
+    let trail = [];
+    const GOLDEN_APPLE_CHANCE = 0.18;
+    let foodType = 'normal';
+    const GOLDEN_SCORE = 50;
+    let floatTexts = [];
+    let normalFoodCount = 0;
+    let currentGameSpeed = '120';
+    let dirQueue = [];
+
+    highScore = +(localStorage.getItem('snakeHighScore') || 0);
+    highVal.textContent = highScore;
+
+    function rand(min, max) { return Math.floor(Math.random() * (max - min)) + min; }
+
+    function spawnFood() {
+        if (normalFoodCount < 2) {
+            foodType = 'normal';
+            normalFoodCount++;
+        } else {
+            foodType = Math.random() < GOLDEN_APPLE_CHANCE ? 'golden' : 'normal';
+        }
+        do {
+            food.x = rand(0, COLS);
+            food.y = rand(0, ROWS);
+        } while (snake.some(s => s.x === food.x && s.y === food.y));
+    }
+
+    function init() {
+        snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+        dir = { x: 1, y: 0 };
+        dirQueue = [];
+        food = { x: 0, y: 0 };
+        score = 0;
+        paused = false;
+        gameOver = false;
+        trail = [];
+        floatTexts = [];
+        normalFoodCount = 0;
+        const sel = document.getElementById('speedSel');
+        speed = +sel.value;
+        currentGameSpeed = String(speed);
+        spawnFood();
+        overMsg.style.display = 'none';
+        scoreVal.textContent = '0';
+        bgm.start();
+    }
+
+    function setDir(dx, dy) {
+        if (gameOver || paused) return;
+        const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+        if (dx === -last.x && dy === -last.y) return;
+        dirQueue.push({ x: dx, y: dy });
+        if (dirQueue.length > 2) dirQueue.shift();
+    }
+
+    function togglePause() {
+        if (gameOver) return;
+        paused = !paused;
+        if (paused) { bgm.pause(); } else { bgm.resume(); }
+    }
+
+    function changeSpeed() { speed = +document.getElementById('speedSel').value; }
+
+    function changeTheme() {
+        currentTheme = document.getElementById('themeSel').value;
+        document.body.className = 'theme-' + currentTheme;
+        const t = THEMES[currentTheme];
+        titleText.textContent = t.title;
+        infoText.textContent = t.info;
+        if (!gameOver && !paused) { bgm.stop(); bgm.start(); }
+    }
+
+    function loadRecords() {
+        try { return JSON.parse(localStorage.getItem('snakeRecords') || '{}'); } catch { return {}; }
+    }
+    function saveRecords(rec) { localStorage.setItem('snakeRecords', JSON.stringify(rec)); }
+
+    function updateRecords() {
+        const rec = loadRecords();
+        const key = currentGameSpeed;
+        if (!rec[key]) rec[key] = { highScore: 0, games: 0 };
+        rec[key].games++;
+        if (score > rec[key].highScore) rec[key].highScore = score;
+        saveRecords(rec);
+    }
+
+    function showRecords() {
+        const rec = loadRecords();
+        const diffNames = { '160': 'EASY', '120': 'NORMAL', '75': 'HARD', '50': 'INSANE' };
+        recordsTitle.textContent = currentTheme === 'neon' ? 'RECORDS' : '记录';
+        let html = '';
+        ['160', '120', '75', '50'].forEach(key => {
+            const r = rec[key] || { highScore: 0, games: 0 };
+            html += `<tr><td>${diffNames[key] || key}</td><td>${r.highScore}</td><td>${r.games}</td></tr>`;
+        });
+        recordsBody.innerHTML = html;
+        recordsOverlay.classList.add('active');
+    }
+    function hideRecords() { recordsOverlay.classList.remove('active'); }
+    recordsOverlay.addEventListener('click', e => { if (e.target === recordsOverlay) hideRecords(); });
+
+    function drawGrid() {
+        const t = THEMES[currentTheme];
+        if (t.gridMode === 'chess') {
+            const light = '#f0d9b5';
+            const dark = '#b58863';
+            for (let x = 0; x < COLS; x++) {
+                for (let y = 0; y < ROWS; y++) {
+                    ctx.fillStyle = (x + y) % 2 === 0 ? light : dark;
+                    ctx.fillRect(x * GRID, y * GRID, GRID, GRID);
+                }
+            }
+        } else if (t.gridMode === 'grass') {
+            ctx.fillStyle = '#c8e6c9';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#a5d6a7';
+            for (let y = 0; y < ROWS; y++) {
+                for (let x = 0; x < COLS; x++) {
+                    if ((x + y) % 5 === 0) {
+                        ctx.fillRect(x * GRID + 2, y * GRID + GRID - 4, GRID - 4, 3);
+                    }
+                }
+            }
+        } else {
+            ctx.strokeStyle = 'rgba(255, 0, 255, 0.05)';
+            ctx.lineWidth = 0.5;
+            for (let x = 0; x <= COLS; x++) {
+                ctx.beginPath(); ctx.moveTo(x * GRID, 0); ctx.lineTo(x * GRID, canvas.height); ctx.stroke();
+            }
+            for (let y = 0; y <= ROWS; y++) {
+                ctx.beginPath(); ctx.moveTo(0, y * GRID); ctx.lineTo(canvas.width, y * GRID); ctx.stroke();
+            }
+        }
+    }
+
+    function drawTrail() {
+        const t = THEMES[currentTheme];
+        for (let i = trail.length - 1; i >= 0; i--) {
+            const tr = trail[i];
+            ctx.globalAlpha = tr.a;
+            ctx.fillStyle = t.trail.fill;
+            ctx.shadowColor = t.trail.shadow;
+            ctx.shadowBlur = t.trail.glow;
+            ctx.beginPath();
+            ctx.arc(tr.x * GRID + GRID/2, tr.y * GRID + GRID/2, tr.r || 2, 0, Math.PI*2);
+            ctx.fill();
+            tr.a -= 0.012;
+            tr.r = (tr.r || 2) - 0.03;
+            if (tr.a <= 0 || tr.r <= 0) trail.splice(i, 1);
+        }
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+    }
+
+    function drawFloatTexts() {
+        const t = THEMES[currentTheme];
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+            const f = floatTexts[i];
+            ctx.globalAlpha = f.a;
+            ctx.fillStyle = f.color;
+            ctx.shadowColor = f.color;
+            ctx.shadowBlur = currentTheme === 'neon' ? 10 : 4;
+            ctx.font = f.size + 'px Courier New';
+            ctx.textAlign = 'center';
+            ctx.fillText(f.text, f.x * GRID + GRID/2, f.y * GRID + GRID/2 - f.offset);
+            f.y -= 0.3; f.offset += 1.5; f.a -= 0.012; f.size *= 0.995;
+            if (f.a <= 0) floatTexts.splice(i, 1);
+        }
+        ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.textAlign = 'start';
+    }
+
+    function draw() {
+        const t = THEMES[currentTheme];
+        ctx.fillStyle = t.canvasBg;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawGrid();
+        drawTrail();
+
+        for (let i = snake.length - 1; i >= 0; i--) {
+            const s = snake[i];
+            const frac = 1 - i / snake.length;
+            ctx.fillStyle = t.snake(frac);
+            ctx.shadowColor = t.snakeShadow(frac);
+            ctx.shadowBlur = t.snakeGlow(i);
+            const pad = i === 0 ? 1 : 2;
+            ctx.fillRect(s.x * GRID + pad, s.y * GRID + pad, GRID - pad * 2, GRID - pad * 2);
+            if (i === 0) {
+                ctx.fillStyle = t.eyeColor;
+                ctx.shadowBlur = t.eyeGlow;
+                ctx.beginPath();
+                if (dir.x === 1) {
+                    ctx.arc(s.x*GRID+GRID-5, s.y*GRID+5, 2.2, 0, Math.PI*2);
+                    ctx.arc(s.x*GRID+GRID-5, s.y*GRID+GRID-5, 2.2, 0, Math.PI*2);
+                } else if (dir.x === -1) {
+                    ctx.arc(s.x*GRID+5, s.y*GRID+5, 2.2, 0, Math.PI*2);
+                    ctx.arc(s.x*GRID+5, s.y*GRID+GRID-5, 2.2, 0, Math.PI*2);
+                } else if (dir.y === -1) {
+                    ctx.arc(s.x*GRID+5, s.y*GRID+5, 2.2, 0, Math.PI*2);
+                    ctx.arc(s.x*GRID+GRID-5, s.y*GRID+5, 2.2, 0, Math.PI*2);
+                } else {
+                    ctx.arc(s.x*GRID+5, s.y*GRID+GRID-5, 2.2, 0, Math.PI*2);
+                    ctx.arc(s.x*GRID+GRID-5, s.y*GRID+GRID-5, 2.2, 0, Math.PI*2);
+                }
+                ctx.fill();
+            }
+        }
+        ctx.shadowBlur = 0;
+
+        const pulse = Math.sin(Date.now() / 100) * 0.25 + 0.75;
+        const fn = foodType === 'golden' ? t.foodGolden : t.foodNormal(pulse);
+        ctx.shadowColor = fn.shadow;
+        ctx.shadowBlur = fn.glow;
+        ctx.fillStyle = fn.fill;
+        ctx.beginPath();
+        ctx.arc(food.x * GRID + GRID/2, food.y * GRID + GRID/2, foodType === 'golden' ? GRID/2-2 : GRID/2-3, 0, Math.PI*2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        drawFloatTexts();
+
+        if (paused) {
+            ctx.fillStyle = t.pausedBg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = t.pausedText; ctx.font = '28px Courier New';
+            ctx.textAlign = 'center'; ctx.fillText('PAUSED', canvas.width/2, canvas.height/2);
+            ctx.font = '14px Courier New'; ctx.fillText('Press Space', canvas.width/2, canvas.height/2 + 32);
+            ctx.textAlign = 'start';
+        }
+    }
+
+    function endGame(won) {
+        gameOver = true;
+        bgm.stop();
+        updateRecords();
+        if (score > highScore) { highScore = score; localStorage.setItem('snakeHighScore', highScore); highVal.textContent = highScore; }
+        overTitle.textContent = won ? 'YOU WIN' : 'GAME OVER';
+        overScore.textContent = 'SCORE: ' + score + (won ? '  PERFECT' : '');
+        overMsg.style.display = 'flex';
+    }
+
+    function playScoreSound(isGolden) {
+        if (isGolden) {
+            sfx.play(880, 0.1); setTimeout(() => sfx.play(1174, 0.1), 50);
+            setTimeout(() => sfx.play(1568, 0.15), 100);
+            setTimeout(() => sfx.play(2093, 0.15), 150);
+            setTimeout(() => sfx.play(2793, 0.25), 200);
+        } else {
+            sfx.play(880, 0.08); setTimeout(() => sfx.play(1174, 0.08), 60); setTimeout(() => sfx.play(1568, 0.1), 120);
+        }
+    }
+
+    function update() {
+        if (!dirQueue.length) dirQueue.push(dir);
+        const next = dirQueue.shift();
+        const head = { x: snake[0].x + next.x, y: snake[0].y + next.y };
+        if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+            head.x = (head.x + COLS) % COLS;
+            head.y = (head.y + ROWS) % ROWS;
+        }
+        if (snake.some(s => s.x === head.x && s.y === head.y)) { endGame(false); return; }
+        snake.unshift(head);
+        dir = next;
+        if (head.x === food.x && head.y === food.y) {
+            const t = THEMES[currentTheme];
+            if (foodType === 'golden') {
+                score += GOLDEN_SCORE;
+                floatTexts.push({ x: food.x, y: food.y, text: '+'+GOLDEN_SCORE, a: 1.2, color: t.floatGolden, size: 32, offset: 0 });
+                playScoreSound(true);
+            } else {
+                score += 10;
+                playScoreSound(false);
+            }
+            scoreVal.textContent = score;
+            const maxLen = COLS * ROWS;
+            if (snake.length >= maxLen) { endGame(true); return; }
+            spawnFood();
+        } else {
+            const tail = snake.pop();
+            trail.push({ x: tail.x, y: tail.y, a: 0.8, r: 4 });
+        }
+    }
+
+    function loop() {
+        if (gameOver) return;
+        if (!paused) update();
+        draw();
+        animId = setTimeout(loop, speed);
+    }
+
+    document.addEventListener('keydown', e => {
+        if (e.repeat) return;
+        const map = {
+            ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0],
+            w: [0,-1], s: [0,1], a: [-1,0], d: [1,0],
+            W: [0,-1], S: [0,1], A: [-1,0], D: [1,0],
+        };
+        if (e.key in map) { e.preventDefault(); setDir(...map[e.key]); }
+        if (e.key === ' ') { e.preventDefault(); togglePause(); }
+    });
+
+    let touchStartX = 0, touchStartY = 0;
+    canvas.addEventListener('touchstart', e => {
+        e.preventDefault(); touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY;
+    }, { passive: false });
+    canvas.addEventListener('touchend', e => {
+        e.preventDefault();
+        const dx = (e.changedTouches[0].clientX - touchStartX);
+        const dy = (e.changedTouches[0].clientY - touchStartY);
+        if (Math.abs(dx) < 15 && Math.abs(dy) < 15) { if (!paused && !gameOver) togglePause(); return; }
+        if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0); else setDir(0, dy > 0 ? 1 : -1);
+    }, { passive: false });
+
+    // ===== 音效系统 =====
+    const sfx = {
+        ctx: null, master: null,
+        init() {
+            if (this.ctx) return;
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.master = this.ctx.createGain(); this.master.gain.value = 0.25; this.master.connect(this.ctx.destination);
+        },
+        play(freq, dur, type = 'square', vol = 0.18) {
+            this.init();
+            if (!this.ctx) return;
+            const t = this.ctx.currentTime;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = type; o.frequency.value = freq;
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            o.connect(g); g.connect(this.master);
+            o.start(t); o.stop(t + dur);
+        }
+    };
+
+    // ===== BGM =====
+    const BGM_BPM = 150;
+    const CHESS_BPM = 80;
+    const TOTAL_BARS = 8;
+    let BEAT = 60 / BGM_BPM;
+    let LOOP_DUR = BEAT * 4 * TOTAL_BARS;
+
+    const bgm = {
+        ctx: null, master: null, timer: null, started: false, startTime: 0,
+        init() {
+            if (this.ctx) return;
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.master = this.ctx.createGain(); this.master.gain.value = 0.15;
+            this.master.connect(this.ctx.destination);
+        },
+        start() {
+            this.init();
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            this.stopTimer();
+            this.started = true;
+            this.startTime = this.ctx.currentTime;
+            if (this.master) {
+                try { this.master.disconnect(); } catch(e) {}
+            }
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.15;
+            this.master.connect(this.ctx.destination);
+            this.scheduleAll();
+        },
+        pause() {
+            if (!this.ctx || !this.started) return;
+            this.stopTimer();
+            if (this.master) {
+                try { this.master.disconnect(); } catch(e) {}
+            }
+            this.master = null;
+        },
+        resume() {
+            if (!this.ctx || !this.started) return;
+            this.stopTimer();
+            if (!this.master) {
+                this.master = this.ctx.createGain();
+                this.master.gain.value = 0.15;
+                this.master.connect(this.ctx.destination);
+            } else {
+                this.master.gain.setTargetAtTime(0.15, this.ctx.currentTime, 0.05);
+            }
+            this.startTime = this.ctx.currentTime;
+            this.scheduleAll();
+        },
+        stop() {
+            this.stopTimer(); this.started = false;
+            if (this.master) {
+                try { this.master.disconnect(); } catch(e) {}
+                this.master = null;
+            }
+        },
+        stopTimer() { if (this.timer) { clearInterval(this.timer); this.timer = null; } },
+        note(freq, startOff, dur, type = 'square', vol = 0.12) {
+            const t = this.startTime + startOff;
+            if (t < this.ctx.currentTime - 0.1) return;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = type; o.frequency.value = freq;
+            g.gain.setValueAtTime(vol, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            o.connect(g); g.connect(this.master);
+            o.start(t); o.stop(t + dur + 0.05);
+        },
+        kick(step) {
+            const t = this.startTime + step * BEAT;
+            if (t < this.ctx.currentTime - 0.1) return;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = 'sine'; o.frequency.setValueAtTime(150, t);
+            o.frequency.exponentialRampToValueAtTime(30, t + 0.15);
+            g.gain.setValueAtTime(0.6, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+            o.connect(g); g.connect(this.master);
+            o.start(t); o.stop(t + 0.3);
+        },
+        hihat(step) {
+            const t = this.startTime + step * BEAT;
+            if (t < this.ctx.currentTime - 0.1) return;
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = 'square'; o.frequency.value = 800 + Math.random() * 400;
+            g.gain.setValueAtTime(0.04, t);
+            g.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+            o.connect(g); g.connect(this.master);
+            o.start(t); o.stop(t + 0.05);
+        },
+        scheduleAll() {
+            if (currentTheme === 'chess') {
+                BEAT = 60 / CHESS_BPM;
+                this.scheduleClassical();
+            } else if (currentTheme === 'garden') {
+                BEAT = 60 / 72;
+                this.scheduleGarden();
+            } else {
+                BEAT = 60 / BGM_BPM;
+                this.scheduleArcade();
+            }
+            LOOP_DUR = BEAT * 4 * TOTAL_BARS;
+            this.timer = setInterval(() => { this.startTime = this.ctx.currentTime; this.scheduleAll(); }, LOOP_DUR * 1000);
+        },
+
+        scheduleArcade() {
+            const stepsPerBar = 16;
+            const totalSteps = TOTAL_BARS * stepsPerBar;
+            for (let s = 0; s < totalSteps; s++) {
+                if (s % 4 === 0) this.kick(s);
+                if (s % 4 === 2) this.kick(s);
+                if (s % 2 === 1) this.hihat(s);
+            }
+            const bassNotes = [55, 55, 65.41, 65.41, 73.42, 73.42, 65.41, 55];
+            for (let bar = 0; bar < TOTAL_BARS; bar++) {
+                const b = bassNotes[bar % bassNotes.length];
+                this.note(b, bar * BEAT * 4, BEAT * 1.8, 'sawtooth', 0.22);
+                this.note(b * 1.5, bar * BEAT * 4 + BEAT * 2, BEAT * 0.5, 'square', 0.1);
+                this.note(b * 1.26, bar * BEAT * 4 + BEAT * 3, BEAT * 1.2, 'sawtooth', 0.15);
+            }
+            const arpPat = [0, 3, 5, 7, 12, 7, 5, 3, 0, 2, 5, 7, 10, 7, 5, 2];
+            const baseFreqs = [220, 261.63, 329.63, 392];
+            for (let bar = 0; bar < TOTAL_BARS; bar++) {
+                const base = baseFreqs[bar % baseFreqs.length];
+                for (let i = 0; i < 16; i++) {
+                    const midi = arpPat[i];
+                    const freq = base * Math.pow(2, midi / 12);
+                    this.note(freq, bar * BEAT * 4 + i * BEAT * 0.25, BEAT * 0.22, 'square', 0.06);
+                }
+            }
+            const leadNotes = [
+                [523.25, 0], [587.33, 1], [659.25, 2], [783.99, 3],
+                [659.25, 4], [783.99, 5], [880, 6], [983.88, 7],
+                [880, 8], [783.99, 9], [659.25, 10], [523.25, 11],
+                [440, 12], [392, 13], [440, 14], [523.25, 15],
+                [587.33, 16], [659.25, 17], [880, 18], [783.99, 19],
+                [659.25, 20], [523.25, 21], [440, 22], [392, 23],
+                [440, 24], [523.25, 25], [659.25, 26], [783.99, 27],
+                [880, 28], [783.99, 29], [659.25, 30], [523.25, 31]
+            ];
+            for (const [f, s] of leadNotes) {
+                this.note(f, s * BEAT * 0.5, BEAT * 0.4, 'sawtooth', 0.08);
+            }
+        },
+
+        scheduleClassical() {
+            const b = BEAT;
+            const rootFreqs = [261.63, 293.66, 329.63, 293.66, 261.63, 329.63, 293.66, 261.63];
+            const melodyPat = [
+                [523.25, 0, 3], [659.25, 3, 1],
+                [587.33, 4, 2], [523.25, 6, 2],
+                [440, 8, 4],
+                [493.88, 12, 2], [523.25, 14, 2],
+                [659.25, 16, 3], [587.33, 19, 1],
+                [587.33, 20, 2], [523.25, 22, 2],
+                [523.25, 24, 4],
+                [440, 28, 2], [392, 30, 2]
+            ];
+            for (let bar = 0; bar < TOTAL_BARS; bar++) {
+                const root = rootFreqs[bar];
+                this.note(root/2, bar*4*b, b*1.5, 'sine', 0.1);
+                this.note(root*2, bar*4*b + b*2.5, b*1.5, 'triangle', 0.05);
+            }
+            for (const [f, off, dur] of melodyPat) {
+                this.note(f, off * b, dur * b, 'sine', 0.1);
+            }
+            const chords = [
+                [261.63, 329.63, 392],
+                [293.66, 349.23, 440],
+                [329.63, 392, 493.88],
+                [293.66, 349.23, 440]
+            ];
+            for (let bar = 0; bar < TOTAL_BARS; bar++) {
+                const ch = chords[Math.floor(bar/2) % chords.length];
+                for (const freq of ch) {
+                    this.note(freq, bar*4*b + b*0.3, b*3.2, 'triangle', 0.02);
+                }
+            }
+        },
+
+        scheduleGarden() {
+            const b = BEAT;
+            const melodyPat = [
+                [392, 0, 2], [440, 2, 1], [493.88, 3, 1],
+                [523.25, 4, 3], [493.88, 7, 1],
+                [440, 8, 2], [392, 10, 1], [440, 11, 1],
+                [523.25, 12, 4],
+                [587.33, 16, 2], [523.25, 18, 1], [440, 19, 1],
+                [392, 20, 3], [329.63, 23, 1],
+                [293.66, 24, 4],
+                [329.63, 28, 2], [392, 30, 2]
+            ];
+            for (const [f, off, dur] of melodyPat) {
+                this.note(f, off * b * 0.5, dur * b * 0.5, 'triangle', 0.09);
+            }
+            const bassNotes = [130.81, 146.83, 164.81, 146.83, 130.81, 164.81, 146.83, 130.81];
+            for (let bar = 0; bar < TOTAL_BARS; bar++) {
+                const root = bassNotes[bar % bassNotes.length];
+                this.note(root, bar * 4 * b, b * 2, 'sine', 0.06);
+                this.note(root * 1.5, bar * 4 * b + b * 2, b * 2, 'sine', 0.04);
+            }
+            const birdPat = [
+                [880, 4], [988, 4.5], [880, 5],
+                [1046.5, 12], [1174.66, 12.5], [1046.5, 13]
+            ];
+            for (const [f, off] of birdPat) {
+                this.note(f, off * b * 0.5, b * 0.25, 'sine', 0.04);
+            }
+        }
+    };
+
+    window.restart = () => { clearTimeout(animId); init(); loop(); };
+    window.togglePause = togglePause;
+    window.changeSpeed = changeSpeed;
+    window.changeTheme = changeTheme;
+    window.setDir = setDir;
+    window.showRecords = showRecords;
+    window.hideRecords = hideRecords;
+
+    init();
+    loop();
+})();
+</script>
+</body>
+</html>
